@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildResumeCommand, buildResumeCommandBlock } from './resumeCommand';
+import { buildResumeCommand, buildResumeCommandBlock, hasBackendResumeId } from './resumeCommand';
 
 describe('buildResumeCommand', () => {
     it('never offers a native CLI resume command for Rig sessions', () => {
@@ -27,6 +27,17 @@ describe('buildResumeCommand', () => {
             flavor: 'codex',
             codexThreadId: '019ccca5-726b-7c61-b914-16de27dfab6e',
         })).toBe(`Set-Location -LiteralPath 'C:\\Users\\test\\project'; happy codex --resume 019ccca5-726b-7c61-b914-16de27dfab6e`);
+    });
+
+    it('recognizes and builds an Agy resume command', () => {
+        const metadata = {
+            path: '/tmp/project',
+            flavor: 'agy',
+            agyConversationId: 'agy-conversation-1',
+        };
+
+        expect(hasBackendResumeId(metadata)).toBe(true);
+        expect(buildResumeCommand(metadata)).toBe(`cd '/tmp/project' && happy agy --resume agy-conversation-1`);
     });
 
     it('falls back to the bare resume command when no path is available', () => {

@@ -23,6 +23,17 @@ describe('MetadataSchema', () => {
         expect(metadata.archiveReason).toBe('User terminated');
     });
 
+    it('preserves the Agy conversation ID required for resume', () => {
+        const metadata = MetadataSchema.parse({
+            path: '/tmp/project',
+            host: 'local-machine',
+            flavor: 'agy',
+            agyConversationId: 'agy-conversation-1',
+        });
+
+        expect(metadata.agyConversationId).toBe('agy-conversation-1');
+    });
+
     it('parses the additive Rig v1 extension and tolerates future fields', () => {
         const metadata = MetadataSchema.parse({
             ...rigMetadataFixture,
