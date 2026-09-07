@@ -17,6 +17,9 @@ export type ResumeLaunch = {
 export type ResumeLaunchOptions = {
     claudeStartingMode?: 'local' | 'remote';
     startedBy?: 'daemon' | 'terminal';
+    model?: string;
+    permissionMode?: string;
+    effort?: string;
 };
 
 export function parseResumeCommandArgs(args: string[]): { showHelp: boolean; sessionId: string } {
@@ -78,6 +81,18 @@ export function buildResumeLaunch(session: ResumableHappySession, options: Resum
         const args = ['agy', '--resume', metadata.agyConversationId];
         if (options.startedBy) {
             args.push('--started-by', options.startedBy);
+        }
+        const model = options.model ?? metadata.modelMode;
+        const permissionMode = options.permissionMode ?? metadata.permissionMode;
+        const effort = options.effort ?? metadata.effortLevel;
+        if (typeof model === 'string' && model !== 'default') {
+            args.push('--model', model);
+        }
+        if (typeof permissionMode === 'string') {
+            args.push('--permission-mode', permissionMode);
+        }
+        if (typeof effort === 'string' && effort) {
+            args.push('--effort', effort);
         }
         return {
             cwd: metadata.path,

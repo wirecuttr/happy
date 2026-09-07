@@ -91,16 +91,3 @@ export const DEFAULT_AGY_EFFORT = 'high';
 
 /** Timeout passed to `agy --print-timeout` for a single print turn. */
 export const AGY_PRINT_TIMEOUT = '10m';
-
-/**
- * Path to agy's per-workspace conversation cache. agy records the most recent
- * conversation id for each cwd here; print mode does not echo the id, so this is
- * how we recover it for `--conversation`-based resume.
- */
-export const AGY_CONVERSATIONS_CACHE = join(
-  os.homedir(),
-  '.gemini',
-  'antigravity-cli',
-  'cache',
-  'last_conversations.json',
-);

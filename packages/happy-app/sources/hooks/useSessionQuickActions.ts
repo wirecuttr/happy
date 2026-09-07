@@ -185,6 +185,7 @@ export function useSessionQuickActions(
             sessionId: session.id,
             model: modeMeta.model ?? undefined,
             permissionMode: modeMeta.permissionMode,
+            effort: modeMeta.effort ?? undefined,
         });
 
         switch (result.type) {

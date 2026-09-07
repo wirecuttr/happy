@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildAgyArgs } from './cliArgs';
+import { buildAgyArgs, resolveAgyEffort } from './cliArgs';
 
 describe('buildAgyArgs', () => {
   it('uses --sandbox for non-skip permission modes and puts the prompt last', () => {
@@ -9,6 +9,7 @@ describe('buildAgyArgs', () => {
     expect(args).toContain('--sandbox');
     expect(args).not.toContain('--dangerously-skip-permissions');
     expect(args.slice(-2)).toEqual(['--print', 'hello world']);
+    expect(args.slice(0, 2)).toEqual(['--output-format', 'stream-json']);
   });
 
   it('uses --dangerously-skip-permissions for yolo-style modes', () => {
@@ -43,6 +44,13 @@ describe('buildAgyArgs', () => {
   it('omits --effort for fixed-variant models and legacy display names', () => {
     expect(buildAgyArgs({ prompt: 'p', permissionMode: 'default', model: 'claude-sonnet-4-6', effort: 'high' })).not.toContain('--effort');
     expect(buildAgyArgs({ prompt: 'p', permissionMode: 'default', model: 'Gemini 3.1 Pro (High)', effort: 'high' })).not.toContain('--effort');
+  });
+
+  it('normalizes the saved effort to the value Agy actually runs', () => {
+    expect(resolveAgyEffort('gemini-3.6-flash', 'low')).toBe('low');
+    expect(resolveAgyEffort('gemini-3.1-pro', 'medium')).toBe('high');
+    expect(resolveAgyEffort('gemini-3.1-pro', null)).toBe('high');
+    expect(resolveAgyEffort('claude-sonnet-4-6', 'high')).toBeNull();
   });
 
   it('resumes a conversation via --conversation when an id is given', () => {

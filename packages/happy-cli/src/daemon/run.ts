@@ -40,7 +40,7 @@ function shellescape(s: string): string {
 }
 
 function appendDaemonSpawnModeArgs(args: string[], options: SpawnSessionOptions, agent: string): void {
-  if (agent !== 'claude' && agent !== 'codex') {
+  if (agent !== 'claude' && agent !== 'codex' && agent !== 'agy') {
     return;
   }
   // For claude, 'default' is the app's ambient "no override" value — forwarding
@@ -699,7 +699,7 @@ export async function startDaemon(): Promise<void> {
       }
     };
 
-    const resumeSession = async (happySessionId: string, options?: { model?: string; permissionMode?: string }): Promise<SpawnSessionResult> => {
+    const resumeSession = async (happySessionId: string, options?: { model?: string; permissionMode?: string; effort?: string }): Promise<SpawnSessionResult> => {
       try {
         const tracked = findTrackedSessionById(happySessionId);
         if (!tracked) {
@@ -727,19 +727,31 @@ export async function startDaemon(): Promise<void> {
           }
         }
 
+        const isAgyResume = metadata.flavor === 'agy' || Boolean(metadata.agyConversationId);
         const launch = buildResumeLaunch(
           { id: happySessionId, active: true, metadata },
-          { startedBy: 'daemon', claudeStartingMode: 'remote' },
+          {
+            startedBy: 'daemon',
+            claudeStartingMode: 'remote',
+            model: options?.model,
+            permissionMode: options?.permissionMode,
+            effort: options?.effort,
+          },
         );
 
-        if (options?.model) {
-          launch.args.push('--model', options.model);
-        }
-        // Same as spawnSession: for claude, ambient 'default' must not
-        // override the CLI default; for codex, 'default' is a concrete
-        // ask-first mode and must be forwarded.
-        if (options?.permissionMode && (metadata.flavor === 'codex' || options.permissionMode !== 'default')) {
-          launch.args.push('--permission-mode', options.permissionMode);
+        if (!isAgyResume) {
+          if (options?.model) {
+            launch.args.push('--model', options.model);
+          }
+          // Same as spawnSession: for claude, ambient 'default' must not
+          // override the CLI default; for codex, 'default' is a concrete
+          // ask-first mode and must be forwarded.
+          if (options?.permissionMode && (metadata.flavor === 'codex' || options.permissionMode !== 'default')) {
+            launch.args.push('--permission-mode', options.permissionMode);
+          }
+          if (options?.effort) {
+            launch.args.push('--effort', options.effort);
+          }
         }
 
         await fs.access(launch.cwd);

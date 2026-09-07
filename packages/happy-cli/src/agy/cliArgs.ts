@@ -39,12 +39,24 @@ export interface BuildAgyArgsOptions {
   printTimeout?: string;
 }
 
+/** Resolve the effort Agy will actually run for a model. */
+export function resolveAgyEffort(
+  model: string | undefined,
+  effort: string | null | undefined,
+): string | null {
+  if (!model) return null;
+  const levels = AGY_MODEL_EFFORT_LEVELS[model];
+  if (!levels) return null;
+  return effort && levels.includes(effort) ? effort : DEFAULT_AGY_EFFORT;
+}
+
 /**
  * Build the argv for a single `agy --print` invocation. The prompt is placed
  * last (as the value of `--print`) so all preceding flags parse cleanly.
  */
 export function buildAgyArgs(opts: BuildAgyArgsOptions): string[] {
-  const args: string[] = [];
+  // stream-json exposes the exact conversation ID and incremental output.
+  const args: string[] = ['--output-format', 'stream-json'];
 
   if (opts.conversationId) {
     args.push('--conversation', opts.conversationId);
@@ -54,11 +66,8 @@ export function buildAgyArgs(opts: BuildAgyArgsOptions): string[] {
     // agy requires --effort for base slugs with variants ("--model gemini-3.1-pro"
     // alone is an error) and rejects it for everything else (fixed-variant slugs,
     // legacy display names), so gate the flag on the variant map.
-    const levels = AGY_MODEL_EFFORT_LEVELS[opts.model];
-    if (levels) {
-      const effort = opts.effort && levels.includes(opts.effort) ? opts.effort : DEFAULT_AGY_EFFORT;
-      args.push('--effort', effort);
-    }
+    const effort = resolveAgyEffort(opts.model, opts.effort);
+    if (effort) args.push('--effort', effort);
   }
   if (SKIP_PERMISSION_MODES.has(opts.permissionMode)) {
     args.push('--dangerously-skip-permissions');

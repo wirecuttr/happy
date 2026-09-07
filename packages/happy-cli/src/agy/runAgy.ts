@@ -35,7 +35,15 @@ import { downloadCodexFileEventAttachment } from '@/codex/utils/attachmentEvents
 import { createSerialAsyncHandler } from '@/codex/utils/serialAsyncHandler';
 import { AgyBackend } from './AgyBackend';
 import { DEFAULT_AGY_MODEL } from './constants';
-import { buildAgyImagePrompt, cleanupAgyImageCache, prepareAgyImageFiles, sweepStaleAgyImageCache } from './imageInput';
+import { resolveAgyEffort } from './cliArgs';
+import {
+  buildAgyImagePrompt,
+  prepareAgyImageFiles,
+  sweepStaleAgyImageCache,
+  touchAgyImageCache,
+} from './imageInput';
+import { assertAgyCompatibility } from './compatibility';
+import { resolveReconnectSession } from '@/resume/reconnectSession';
 
 export interface RunAgyOptions {
   credentials: Credentials;
@@ -47,10 +55,13 @@ export interface RunAgyOptions {
   model?: string;
   /** Initial permission mode (from `--permission-mode`, same source). */
   permissionMode?: string;
+  /** Initial effort level (from `--effort`, forwarded by daemon/app resume). */
+  effort?: string;
 }
 
 export async function runAgy(opts: RunAgyOptions): Promise<void> {
   const verbose = opts.verbose === true;
+  assertAgyCompatibility();
   const sessionTag = randomUUID();
   connectionState.setBackend('agy');
 
@@ -72,12 +83,25 @@ export async function runAgy(opts: RunAgyOptions): Promise<void> {
     metadata: initialMachineMetadata,
   });
 
+  const initialPermissionMode = (opts.permissionMode as PermissionMode | undefined) ?? 'default';
+  const initialModel = opts.model ?? DEFAULT_AGY_MODEL;
+  const initialEffort = resolveAgyEffort(initialModel, opts.effort);
+
   const { state, metadata } = createSessionMetadata({
     flavor: 'agy',
     machineId: settings.machineId,
     startedBy: opts.startedBy,
   });
-  const response = await api.getOrCreateSession({ tag: sessionTag, metadata, state });
+  metadata.permissionMode = initialPermissionMode;
+  metadata.modelMode = initialModel;
+  metadata.effortLevel = initialEffort;
+  if (opts.resumeConversationId) {
+    metadata.agyConversationId = opts.resumeConversationId;
+  }
+
+  const reconnectResponse = resolveReconnectSession(metadata, state);
+  const response = reconnectResponse
+    ?? await api.getOrCreateSession({ tag: sessionTag, metadata, state });
   if (response) {
     log(`Happy Session ID: ${response.id}`);
   }
@@ -95,6 +119,20 @@ export async function runAgy(opts: RunAgyOptions): Promise<void> {
   });
   session = initialSession;
 
+  // Reattach to the same Happy session without replaying historical user
+  // messages as new Agy turns, and clear the prior archived presentation.
+  if (reconnectResponse) {
+    session.suppressNextArchiveSignal();
+    session.skipExistingMessages();
+    session.updateMetadata((currentMetadata) => ({
+      ...currentMetadata,
+      lifecycleState: 'running',
+      lifecycleStateSince: Date.now(),
+      archivedBy: undefined,
+      archiveReason: undefined,
+    }));
+  }
+
   if (response) {
     try {
       await notifyDaemonSessionStarted(response.id, metadata, {
@@ -109,25 +147,20 @@ export async function runAgy(opts: RunAgyOptions): Promise<void> {
     }
   }
 
-  // The daemon stops sessions with a bare SIGTERM, which would skip the
-  // `finally` below and leak this session's image cache dir — nothing ever
-  // revisits it (keyed by hashed session id). Clean up on the way out, and
-  // sweep dirs older sessions left behind the same way.
+  // Image files remain local and resumable across process/container restarts.
+  // Inactive caches are removed after the local inactivity window.
   void sweepStaleAgyImageCache();
-  const cleanupOnSignal = () => {
-    void cleanupAgyImageCache({ sessionId: session.sessionId }).finally(() => process.exit(0));
-  };
-  process.on('SIGTERM', cleanupOnSignal);
-  process.on('SIGINT', cleanupOnSignal);
 
   const sessionManager = new AcpSessionManager();
   const messageQueue = new MessageQueue2<Record<string, never>>(() => '');
   let shouldExit = false;
   let abortController = new AbortController();
   let thinking = false;
-  let imageCacheDir: string | null = null;
+  let imageCacheDir: string | null = await touchAgyImageCache({ sessionId: session.sessionId });
 
-  let displayedModel = opts.model ?? DEFAULT_AGY_MODEL;
+  let currentPermissionMode: PermissionMode = initialPermissionMode;
+  let displayedModel = initialModel;
+  let currentEffort: string | null = initialEffort;
 
   // Resume the prior agy conversation: prefer the id passed on the command line
   // (`happy agy --resume <id>`, emitted by buildResumeLaunch from persisted
@@ -147,8 +180,9 @@ export async function runAgy(opts: RunAgyOptions): Promise<void> {
 
   const backend = new AgyBackend({
     cwd: process.cwd(),
-    permissionMode: (opts.permissionMode as PermissionMode | undefined) ?? 'default',
-    model: opts.model ?? DEFAULT_AGY_MODEL,
+    permissionMode: currentPermissionMode,
+    model: displayedModel,
+    effort: currentEffort,
     log,
     initialConversationId: resumeConversationId,
     // Persist the pinned conversation so a later resume continues it.
@@ -233,19 +267,38 @@ export async function runAgy(opts: RunAgyOptions): Promise<void> {
     const text = message.content.text ?? '';
     if (!text && attachments.length === 0) return;
 
+    let modesChanged = false;
     if (message.meta?.permissionMode) {
-      backend.setPermissionMode(message.meta.permissionMode as PermissionMode);
+      currentPermissionMode = message.meta.permissionMode as PermissionMode;
+      backend.setPermissionMode(currentPermissionMode);
+      modesChanged = true;
     }
-    if (message.meta?.hasOwnProperty('model') && message.meta.model) {
-      backend.setModel(message.meta.model);
-      displayedModel = message.meta.model;
+    if (message.meta && Object.prototype.hasOwnProperty.call(message.meta, 'model')) {
+      displayedModel = typeof message.meta.model === 'string' && message.meta.model
+        ? message.meta.model
+        : DEFAULT_AGY_MODEL;
+      backend.setModel(displayedModel);
+      currentEffort = resolveAgyEffort(displayedModel, currentEffort);
+      backend.setEffort(currentEffort);
+      modesChanged = true;
       if (hasTTY) {
         messageBuffer.addMessage(`[MODEL:${displayedModel}]`, 'system');
       }
     }
-    if (message.meta && 'effort' in message.meta) {
+    if (message.meta && Object.prototype.hasOwnProperty.call(message.meta, 'effort')) {
       const effort = message.meta.effort;
-      backend.setEffort(typeof effort === 'string' && effort ? effort : null);
+      const requestedEffort = typeof effort === 'string' && effort ? effort : null;
+      currentEffort = resolveAgyEffort(displayedModel, requestedEffort);
+      backend.setEffort(currentEffort);
+      modesChanged = true;
+    }
+    if (modesChanged) {
+      session.updateMetadata((currentMetadata) => ({
+        ...currentMetadata,
+        permissionMode: currentPermissionMode,
+        modelMode: displayedModel,
+        effortLevel: currentEffort,
+      }));
     }
 
     if (text) {
@@ -297,10 +350,9 @@ export async function runAgy(opts: RunAgyOptions): Promise<void> {
       // Decode this batch's images into the session cache dir (local disk,
       // never a shared path) and reference them from the prompt; the dir is
       // exposed to agy via --add-dir.
+      imageCacheDir = await touchAgyImageCache({ sessionId: session.sessionId });
       const images = await prepareAgyImageFiles(batch.attachments, { sessionId: session.sessionId });
-      if (images.cacheDir) {
-        imageCacheDir = images.cacheDir;
-      }
+      if (images.cacheDir) imageCacheDir = images.cacheDir;
       if ((batch.attachments?.length ?? 0) > 0) {
         log(`Prepared ${images.paths.length} image file(s) for turn (skipped ${images.skipped})`);
       }
@@ -334,8 +386,6 @@ export async function runAgy(opts: RunAgyOptions): Promise<void> {
       session.sendSessionEvent({ type: 'ready' });
     }
   } finally {
-    process.off('SIGTERM', cleanupOnSignal);
-    process.off('SIGINT', cleanupOnSignal);
     clearInterval(keepAliveInterval);
     reconnectionHandle?.cancel();
 
@@ -343,9 +393,8 @@ export async function runAgy(opts: RunAgyOptions): Promise<void> {
     await backend.dispose();
     inkInstance?.unmount();
 
-    // Image attachments are user content: drop the session's decoded files.
-    await cleanupAgyImageCache({ sessionId: session.sessionId });
-
+    // Retain decoded images locally so an in-place resume can still satisfy
+    // references from the Agy conversation. The inactivity sweep removes them.
     try {
       session.updateMetadata((currentMetadata) => ({
         ...currentMetadata,

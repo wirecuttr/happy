@@ -445,6 +445,14 @@ Conversation history is preserved on the server, but in-flight tool calls are in
     return;
   } else if (subcommand === 'agy') {
     try {
+      if (args[1] === 'doctor') {
+        const { formatAgyCompatibilityReport, probeAgyCompatibility } = await import('@/agy/compatibility');
+        const report = probeAgyCompatibility({ live: args.includes('--live') });
+        console.log(formatAgyCompatibilityReport(report));
+        if (!report.ok) process.exitCode = 1;
+        return;
+      }
+
       const { runAgy } = await import('@/agy/runAgy');
 
       let startedBy: 'daemon' | 'terminal' | undefined = undefined;
@@ -452,6 +460,7 @@ Conversation history is preserved on the server, but in-flight tool calls are in
       let resumeConversationId: string | undefined = undefined;
       let model: string | undefined = undefined;
       let permissionMode: string | undefined = undefined;
+      let effort: string | undefined = undefined;
       for (let i = 1; i < args.length; i++) {
         if (args[i] === '--started-by') {
           startedBy = args[++i] as 'daemon' | 'terminal';
@@ -469,6 +478,12 @@ Conversation history is preserved on the server, but in-flight tool calls are in
           model = args[++i];
         } else if (args[i] === '--permission-mode') {
           permissionMode = args[++i];
+        } else if (args[i] === '--effort') {
+          const value = args[++i];
+          if (!value || value.startsWith('-')) {
+            throw new Error('--effort requires a level');
+          }
+          effort = value;
         }
       }
 
@@ -482,6 +497,7 @@ Conversation history is preserved on the server, but in-flight tool calls are in
         resumeConversationId,
         model,
         permissionMode,
+        effort,
       });
     } catch (error) {
       console.error(chalk.red('Error:'), error instanceof Error ? error.message : 'Unknown error')
@@ -736,6 +752,7 @@ ${chalk.bold('Usage:')}
   happy codex             Start Codex mode
   happy gemini            Start Gemini mode (ACP) [deprecated — use agy]
   happy agy               Start agy (Antigravity CLI) mode
+  happy agy doctor        Validate Agy CLI contract (--live runs a real turn)
   happy acp               Start a generic ACP-compatible agent
   happy connect           Connect AI vendor API keys
   happy sandbox           Configure and manage OS-level sandboxing

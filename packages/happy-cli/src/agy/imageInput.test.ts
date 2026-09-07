@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, readdir, rm, stat } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, rm, stat, utimes } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -12,7 +12,14 @@ vi.mock('@/configuration', () => ({
     configuration: { happyHomeDir: '/home/test/.happy' },
 }));
 
-import { buildAgyImagePrompt, cleanupAgyImageCache, prepareAgyImageFiles, sweepStaleAgyImageCache } from './imageInput';
+import {
+    buildAgyImagePrompt,
+    cleanupAgyImageCache,
+    findAgyImageCache,
+    prepareAgyImageFiles,
+    sweepStaleAgyImageCache,
+    touchAgyImageCache,
+} from './imageInput';
 
 const PNG_MAGIC = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
@@ -86,6 +93,28 @@ describe('prepareAgyImageFiles', () => {
     });
 });
 
+describe('retained Agy image cache', () => {
+    it('can be rediscovered and touched after a session process stops', async () => {
+        const cacheRootDir = await makeTempDir();
+        const prepared = await prepareAgyImageFiles(
+            [{ data: PNG_MAGIC, mimeType: 'image/png', name: 'resume.png' }],
+            { sessionId: 'session-resume', cacheRootDir },
+        );
+        const old = new Date(1_000);
+        await utimes(prepared.cacheDir!, old, old);
+
+        expect(await findAgyImageCache({ sessionId: 'session-resume', cacheRootDir })).toBe(prepared.cacheDir);
+        expect(await touchAgyImageCache({ sessionId: 'session-resume', cacheRootDir })).toBe(prepared.cacheDir);
+        expect((await stat(prepared.cacheDir!)).mtimeMs).toBeGreaterThan(old.getTime());
+    });
+
+    it('returns null when the session has no retained images', async () => {
+        const cacheRootDir = await makeTempDir();
+        expect(await findAgyImageCache({ sessionId: 'missing', cacheRootDir })).toBeNull();
+        expect(await touchAgyImageCache({ sessionId: 'missing', cacheRootDir })).toBeNull();
+    });
+});
+
 describe('cleanupAgyImageCache', () => {
     it('removes the session dir and leaves other sessions alone', async () => {
         const cacheRootDir = await makeTempDir();
@@ -129,8 +158,8 @@ describe('sweepStaleAgyImageCache', () => {
         expect(await readdir(stale.cacheDir!)).toHaveLength(1);
 
         // now pushed past the gate → everything qualifies as stale.
-        const weekAndABit = 8 * 24 * 60 * 60 * 1000;
-        await sweepStaleAgyImageCache({ cacheRootDir, now: () => Date.now() + weekAndABit });
+        const monthAndABit = 31 * 24 * 60 * 60 * 1000;
+        await sweepStaleAgyImageCache({ cacheRootDir, now: () => Date.now() + monthAndABit });
         await expect(stat(stale.cacheDir!)).rejects.toMatchObject({ code: 'ENOENT' });
         await expect(stat(fresh.cacheDir!)).rejects.toMatchObject({ code: 'ENOENT' });
     });

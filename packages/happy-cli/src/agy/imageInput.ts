@@ -14,7 +14,7 @@
  */
 
 import { createHash } from 'node:crypto';
-import { readdir, rm, stat } from 'node:fs/promises';
+import { access, readdir, rm, stat, utimes } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { configuration } from '@/configuration';
@@ -36,6 +36,41 @@ function agyImageCacheRoot(cacheRootDir?: string): string {
  */
 function sessionCacheKey(sessionId: string): string {
     return createHash('sha256').update(sessionId).digest('hex').slice(0, 32);
+}
+
+export function resolveAgyImageCacheDir(opts: {
+    sessionId: string;
+    cacheRootDir?: string;
+}): string {
+    return resolveCodexImageCacheDir({
+        sessionId: sessionCacheKey(opts.sessionId),
+        cacheRootDir: agyImageCacheRoot(opts.cacheRootDir),
+    });
+}
+
+export async function findAgyImageCache(opts: {
+    sessionId: string;
+    cacheRootDir?: string;
+}): Promise<string | null> {
+    const cacheDir = resolveAgyImageCacheDir(opts);
+    try {
+        await access(cacheDir);
+        return cacheDir;
+    } catch {
+        return null;
+    }
+}
+
+/** Refresh inactivity age whenever a retained image cache is reused. */
+export async function touchAgyImageCache(opts: {
+    sessionId: string;
+    cacheRootDir?: string;
+}): Promise<string | null> {
+    const cacheDir = await findAgyImageCache(opts);
+    if (!cacheDir) return null;
+    const now = new Date();
+    await utimes(cacheDir, now, now);
+    return cacheDir;
 }
 
 export type PreparedAgyImages = {
@@ -63,23 +98,17 @@ export async function prepareAgyImageFiles(
         paths,
         skipped: prepared.skipped,
         cacheDir: paths.length > 0
-            ? resolveCodexImageCacheDir({
-                sessionId: sessionCacheKey(opts.sessionId),
-                cacheRootDir: agyImageCacheRoot(opts.cacheRootDir),
-            })
+            ? resolveAgyImageCacheDir(opts)
             : null,
     };
 }
 
-/** Best-effort removal of the session's image cache dir (session end). */
+/** Explicit removal used by cache-management tools and tests. Normal stop keeps it resumable. */
 export async function cleanupAgyImageCache(opts: {
     sessionId: string;
     cacheRootDir?: string;
 }): Promise<void> {
-    const cacheDir = resolveCodexImageCacheDir({
-        sessionId: sessionCacheKey(opts.sessionId),
-        cacheRootDir: agyImageCacheRoot(opts.cacheRootDir),
-    });
+    const cacheDir = resolveAgyImageCacheDir(opts);
     try {
         await rm(cacheDir, { recursive: true, force: true });
     } catch (error) {
@@ -89,13 +118,12 @@ export async function cleanupAgyImageCache(opts: {
     }
 }
 
-const STALE_CACHE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+const STALE_CACHE_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 
 /**
- * Best-effort sweep of session dirs left behind by hard exits: a bare SIGTERM
- * (the daemon's stop signal) can skip the session-end cleanup, and dirs are
- * keyed by hashed session id, so nothing else ever revisits them. Age-gated so
- * a concurrent live session's fresh dir is never touched.
+ * Best-effort sweep of retained image dirs after 30 days of inactivity. Normal
+ * stop intentionally keeps the cache so a resumed conversation can still read
+ * earlier attachments; each reuse refreshes the directory mtime.
  */
 export async function sweepStaleAgyImageCache(opts: {
     cacheRootDir?: string;

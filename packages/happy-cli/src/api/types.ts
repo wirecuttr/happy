@@ -305,6 +305,10 @@ export type Metadata = {
   claudeSessionId?: string, // Claude Code session ID
   codexThreadId?: string, // Codex app-server thread ID
   agyConversationId?: string, // agy (Antigravity CLI) conversation ID
+  /** Persisted agent controls used when resuming the same Happy session. */
+  permissionMode?: string,
+  modelMode?: string,
+  effortLevel?: string | null,
   tools?: string[],
   slashCommands?: string[],
   mcpServers?: Array<{ name: string; status: string }>,

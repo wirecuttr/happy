@@ -187,6 +187,66 @@ describe('buildResumeLaunch', () => {
         });
     });
 
+    it('restores saved Agy model, effort, and permission mode', () => {
+        expect(buildResumeLaunch({
+            id: 'session-agy-modes',
+            active: false,
+            metadata: {
+                path: '/tmp/agy-repo',
+                flavor: 'agy',
+                agyConversationId: 'conv-mode-1',
+                modelMode: 'gemini-3.6-flash',
+                effortLevel: 'low',
+                permissionMode: 'yolo',
+                host: 'localhost',
+                homeDir: '/tmp',
+                happyHomeDir: '/tmp/.happy',
+                happyLibDir: '/tmp/happy',
+                happyToolsDir: '/tmp/happy/tools',
+            },
+        })).toEqual({
+            cwd: '/tmp/agy-repo',
+            args: [
+                'agy', '--resume', 'conv-mode-1',
+                '--model', 'gemini-3.6-flash',
+                '--permission-mode', 'yolo',
+                '--effort', 'low',
+            ],
+        });
+    });
+
+    it('uses explicit Agy resume controls instead of saved modes', () => {
+        expect(buildResumeLaunch({
+            id: 'session-agy-override',
+            active: false,
+            metadata: {
+                path: '/tmp/agy-repo',
+                flavor: 'agy',
+                agyConversationId: 'conv-mode-2',
+                modelMode: 'gemini-3.6-flash',
+                effortLevel: 'low',
+                permissionMode: 'yolo',
+                host: 'localhost',
+                homeDir: '/tmp',
+                happyHomeDir: '/tmp/.happy',
+                happyLibDir: '/tmp/happy',
+                happyToolsDir: '/tmp/happy/tools',
+            },
+        }, {
+            model: 'gemini-3.1-pro',
+            permissionMode: 'default',
+            effort: 'high',
+        })).toEqual({
+            cwd: '/tmp/agy-repo',
+            args: [
+                'agy', '--resume', 'conv-mode-2',
+                '--model', 'gemini-3.1-pro',
+                '--permission-mode', 'default',
+                '--effort', 'high',
+            ],
+        });
+    });
+
     it('rejects unsupported flavors', () => {
         expect(() => buildResumeLaunch({
             id: 'session-3',

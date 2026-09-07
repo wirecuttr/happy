@@ -7,6 +7,7 @@ import {
     getClaudeModelModes,
     getClaudePermissionModes,
     getDefaultEffortKey,
+    getDefaultEffortKeyForModel,
     getDefaultModelKey,
     getDefaultPermissionModeKey,
     getEffortLevelsForModel,
@@ -146,6 +147,8 @@ describe('modelModeOptions', () => {
         // variant models list their own level sets (3.1 pro has no medium)
         expect(getEffortLevelsForModel('agy', 'gemini-3.6-flash').map((l) => l.key)).toEqual(['low', 'medium', 'high']);
         expect(getEffortLevelsForModel('agy', 'gemini-3.1-pro').map((l) => l.key)).toEqual(['low', 'high']);
+        expect(getDefaultEffortKeyForModel('agy', 'gemini-3.1-pro')).toBe('high');
+        expect(getDefaultEffortKeyForModel('agy', 'claude-sonnet-4-6')).toBeNull();
         // fixed-variant models and legacy display-name keys have no effort control
         expect(getEffortLevelsForModel('agy', 'claude-sonnet-4-6')).toEqual([]);
         expect(getEffortLevelsForModel('agy', 'Gemini 3.1 Pro (High)')).toEqual([]);

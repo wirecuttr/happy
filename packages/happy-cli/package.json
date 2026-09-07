@@ -66,6 +66,7 @@
     "build": "shx rm -rf dist && tsc --noEmit && pkgroll",
     "test": "pnpm run build && vitest run --project unit",
     "test:integration": "pnpm run build && vitest run --project integration-empty --project integration-plan-mode --project integration-authenticated",
+    "test:integration:agy": "pnpm run build && cross-env HAPPY_RUN_AGY_INTEGRATION=1 vitest run --project integration-agy",
     "cli:install": "node scripts/install-local.cjs",
     "prepublishOnly": "pnpm test",
     "postinstall": "node scripts/unpack-tools.cjs"

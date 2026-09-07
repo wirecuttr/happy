@@ -1,6 +1,7 @@
 const { execFileSync } = require('node:child_process');
 
 const variant = process.env.APP_ENV || 'development';
+const localBuild = process.env.HAPPY_LOCAL_BUILD === '1';
 const name = {
     development: "Happy (dev)",
     preview: "Happy (preview)",
@@ -207,12 +208,17 @@ export default {
                 }
             ]
         ],
-        updates: {
-            url: "https://u.expo.dev/4558dd3d-cd5a-47cd-bad9-e591a241cc06",
-            requestHeaders: {
-                "expo-channel-name": "production"
+        updates: localBuild
+            ? {
+                enabled: false,
+                checkAutomatically: "NEVER"
             }
-        },
+            : {
+                url: "https://u.expo.dev/4558dd3d-cd5a-47cd-bad9-e591a241cc06",
+                requestHeaders: {
+                    "expo-channel-name": "production"
+                }
+            },
         experiments: {
             typedRoutes: true
         },
@@ -220,9 +226,13 @@ export default {
             router: {
                 root: "./sources/app"
             },
-            eas: {
-                projectId: "4558dd3d-cd5a-47cd-bad9-e591a241cc06"
-            },
+            ...(localBuild
+                ? {}
+                : {
+                    eas: {
+                        projectId: "4558dd3d-cd5a-47cd-bad9-e591a241cc06"
+                    }
+                }),
             app: {
                 postHogKey: process.env.EXPO_PUBLIC_POSTHOG_API_KEY,
                 revenueCatAppleKey: process.env.EXPO_PUBLIC_REVENUE_CAT_APPLE,
@@ -234,6 +244,6 @@ export default {
                 buildCommitTimestamp: buildMetadata.commitTimestamp,
             }
         },
-        owner: "bulkacorp"
+        ...(localBuild ? {} : { owner: "bulkacorp" })
     }
 };

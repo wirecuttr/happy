@@ -58,6 +58,23 @@ export default defineConfig({
             {
                 extends: true,
                 test: {
+                    name: 'integration-agy',
+                    fileParallelism: false,
+                    hookTimeout: 120_000,
+                    maxWorkers: 1,
+                    minWorkers: 1,
+                    testTimeout: 240_000,
+                    include: [
+                        'src/agy/agy.integration.test.ts',
+                    ],
+                    sequence: {
+                        groupOrder: 2,
+                    },
+                },
+            },
+            {
+                extends: true,
+                test: {
                     name: 'integration-authenticated',
                     fileParallelism: false,
                     hookTimeout: 120_000,

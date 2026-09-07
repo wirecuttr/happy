@@ -9,6 +9,7 @@ import { layout } from '@/components/layout';
 import {
     getAvailableModels,
     getAvailablePermissionModes,
+    getDefaultEffortKeyForModel,
     getEffortLevelsForModel,
     getRigCurrentModelOptionKey,
     resolveCurrentOption,
@@ -800,12 +801,15 @@ export function SessionViewLoaded({
 
     const updateModelMode = React.useCallback((mode: ModelMode) => {
         const nextEffortLevels = getEffortLevelsForModel(flavor, mode.key, session.metadata);
-        const currentEffortSupported = session.effortLevel
+        const missingRequiredAgyEffort = flavor === 'agy'
+            && !session.effortLevel
+            && nextEffortLevels.length > 0;
+        const currentEffortSupported = !missingRequiredAgyEffort && (session.effortLevel
             ? nextEffortLevels.some((level) => level.key === session.effortLevel)
-            : true;
+            : true);
         sessionSetAgentModes(sessionId, {
             modelMode: mode.key,
-            ...(!currentEffortSupported ? { effortLevel: mode.defaultThinkingLevel ?? null } : {}),
+            ...(!currentEffortSupported ? { effortLevel: getDefaultEffortKeyForModel(flavor, mode.key) } : {}),
         });
     }, [sessionId, flavor, session.metadata, session.effortLevel]);
 
