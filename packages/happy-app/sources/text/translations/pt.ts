@@ -15,10 +15,17 @@ function plural({ count, singular, plural }: { count: number; singular: string; 
  * Must match the exact structure of the English translations
  */
 export const pt: TranslationStructure = {
+    voiceStatusBar: {
+        tapToEnd: 'toque para encerrar',
+        connecting: 'Conectando…',
+        error: 'Erro de conexão',
+        active: 'Assistente de voz ativo',
+    },
+
     tabs: {
         // Tab navigation labels
         inbox: 'Caixa de entrada',
-        sessions: 'Terminais',
+        sessions: 'Sessões',
         settings: 'Configurações',
     },
 
@@ -81,6 +88,7 @@ export const pt: TranslationStructure = {
         offline: 'offline',
         lastSeen: ({ time }: { time: string }) => `visto por último ${time}`,
         permissionRequired: 'permissão necessária',
+        inputRequired: 'aguardando sua resposta',
         activeNow: 'Ativo agora',
         unknown: 'desconhecido',
         unread: 'novos resultados',
@@ -162,13 +170,6 @@ export const pt: TranslationStructure = {
         },
         chat: 'Chat',
         chatDescription: 'Personalize a aparência das mensagens do chat',
-        sessionStatusBar: 'Informações de status da sessão',
-        sessionStatusBarDescription: 'Escolha onde a branch, o modelo, o esforço e o contexto aparecem',
-        sessionStatusDisplayOptions: {
-            hidden: 'Oculto',
-            above: 'Acima do compositor',
-            below: 'Abaixo do compositor',
-        },
         usageLimitShowRemaining: 'Mostrar cota restante',
         usageLimitShowRemainingDescription: 'Os indicadores de limite contam para baixo em vez de para cima',
         userMessageBubbleColor: 'Cor das suas mensagens',
@@ -185,33 +186,35 @@ export const pt: TranslationStructure = {
         displayDescription: 'Controle layout e espaçamento',
         compactToolCalls: 'Chamadas de ferramentas compactas',
         compactToolCallsDescription: 'Mostre chamadas não interativas em uma linha; abra a linha para ver detalhes',
-        inlineToolCalls: 'Chamadas de ferramentas inline',
-        inlineToolCallsDescription: 'Exibir chamadas de ferramentas diretamente nas mensagens do chat',
-        expandTodoLists: 'Expandir listas de tarefas',
-        expandTodoListsDescription: 'Mostrar todas as tarefas em vez de apenas as mudanças',
-        showLineNumbersInDiffs: 'Mostrar números de linha nos diffs',
-        showLineNumbersInDiffsDescription: 'Exibir números de linha nos diffs de código',
         showLineNumbersInToolViews: 'Mostrar números de linha nas visualizações de ferramentas',
         showLineNumbersInToolViewsDescription: 'Exibir números de linha nos diffs das visualizações de ferramentas',
-        wrapLinesInDiffs: 'Quebrar linhas nos diffs',
-        wrapLinesInDiffsDescription: 'Quebrar linhas longas ao invés de rolagem horizontal nas visualizações de diffs',
-        diffStyle: 'Visualização do diff',
-        diffStyleDescription: 'Mostrar diffs em uma única coluna (unified) ou lado a lado (split). A visualização split funciona apenas na web.',
-        diffStyleOptions: {
-            unified: 'Unified',
-            split: 'Split',
-        },
-        alwaysShowContextSize: 'Sempre mostrar tamanho do contexto',
-        alwaysShowContextSizeDescription: 'Exibir uso do contexto mesmo quando não estiver próximo do limite',
+        alwaysShowContextSize: 'Mostrar uso',
+        alwaysShowContextSizeDescription: 'Contexto e limites do plano abaixo do campo. Avisos perto do limite sempre aparecem.',
+        input: 'Entrada',
+        inputDescription: 'Configure o campo de mensagem',
+        showHarnessIconInSessionHeader: 'Mostrar ícone do harness no cabeçalho da sessão',
+        showHarnessIconInSessionHeaderDescription: 'Exibir o ícone do harness no cabeçalho da sessão',
+        showHarnessIconsInSessionList: 'Mostrar ícones de harness na lista de sessões',
+        showHarnessIconsInSessionListDescription: 'Exibir ícones de harness nos avatares da lista de sessões',
+        avatars: 'Avatares',
+        avatarsDescription: 'Escolha a aparência dos avatares de sessão gerados',
         avatarStyle: 'Estilo do avatar',
-        avatarStyleDescription: 'Escolha a aparência do avatar da sessão',
-        avatarOptions: {
-            pixelated: 'Pixelizado',
-            gradient: 'Gradiente',
+        avatarStyleOptions: {
             brutalist: 'Brutalista',
+            pixelated: 'Pixelado',
+            gradient: 'Degradê',
         },
-        showFlavorIcons: 'Mostrar ícones de provedores de IA',
-        showFlavorIconsDescription: 'Exibir ícones do provedor de IA nos avatares de sessão',
+        avatarMonochrome: 'Avatares em preto e branco',
+        avatarMonochromeDescription: 'Exibir avatares sem cor',
+    },
+
+    sessionsFilter: {
+        // Filter menu on the home sessions list header
+        title: 'Filtro',
+        groupingTitle: 'Agrupamento',
+        flatList: 'Lista simples',
+        groupByProject: 'Agrupar por projeto',
+        appearanceSettings: 'Configurações de aparência',
     },
 
     settingsFeatures: {
@@ -231,17 +234,8 @@ export const pt: TranslationStructure = {
         commandPaletteDisabled: 'Acesso rápido a comandos desativado',
         markdownCopyV2: 'Markdown Copy v2',
         markdownCopyV2Subtitle: 'Pressione e segure para abrir modal de cópia',
-        hideInactiveSessions: 'Ocultar sessões inativas',
-        hideInactiveSessionsSubtitle: 'Mostre apenas os chats ativos na sua lista',
         groupToolCalls: 'Agrupar chamadas de ferramentas',
         groupToolCallsSubtitle: 'Recolher chamadas consecutivas de ferramentas em um único contêiner',
-        privacy: 'Privacidade',
-        privacyDescription: 'Desativa completamente toda a análise e telemetria. Nenhum dado será enviado ao PostHog ou qualquer outro serviço de rastreamento.',
-        disableAnalytics: 'Desativar análises',
-        analyticsDisabled: 'Todo rastreamento e telemetria desativados',
-        analyticsEnabled: 'Análises anônimas de uso ativas',
-        imageUpload: 'Upload de imagens',
-        imageUploadSubtitle: 'Anexe imagens às mensagens para que agentes compatíveis as analisem',
     },
 
     errors: {
@@ -355,7 +349,12 @@ export const pt: TranslationStructure = {
         failedToConnectToServer: 'Falha ao conectar com o servidor',
         currentlyUsingCustomServer: 'Atualmente usando servidor personalizado',
         customServerUrlLabel: 'URL do servidor personalizado',
-        advancedFeatureFooter: 'Este é um recurso avançado. Altere o servidor apenas se souber o que está fazendo. Você precisará sair e entrar novamente após alterar servidores.'
+        advancedFeatureFooter: 'Este é um recurso avançado. Altere o servidor apenas se souber o que está fazendo. Você precisará sair e entrar novamente após alterar servidores.',
+        services: 'Serviços',
+        useCustomServerForVoice: 'Usar servidor personalizado para voz',
+        customServerVoiceEnabled: 'As credenciais e o uso de voz utilizam seu servidor personalizado',
+        customServerVoiceDisabled: 'A voz utiliza a Happy Cloud e sua assinatura Happy',
+        customServerVoiceFooter: 'Quando desativado, iniciar a voz contata a Happy Cloud e a ElevenLabs. Ative somente se seu servidor personalizado estiver configurado para voz.',
     },
 
     sessionInfo: {
@@ -385,11 +384,12 @@ export const pt: TranslationStructure = {
         quickActions: 'Ações rápidas',
         viewMachine: 'Ver máquina',
         viewMachineSubtitle: 'Ver detalhes da máquina e sessões',
+        viewChanges: 'Ver alterações',
+        viewChangesSubtitle: 'Diferenças de todos os arquivos não commitados',
         resumeSession: 'Resume Session',
         resumeSessionSubtitle: 'Resume this session on the same machine',
         resumeSessionSameMachineOnly: 'This session can only be resumed on the same machine it started on.',
         resumeSessionMachineOffline: 'This machine is offline. Resume is only available while it is online.',
-        resumeSessionNeedsHappyAgent: 'Resume is unavailable on this machine. Run `happy-agent auth login` to enable it.',
         resumeSessionMissingMachine: 'This session is missing its machine metadata, so it cannot be resumed.',
         resumeSessionMissingBackendId: 'This session does not have a resumable Claude or Codex identifier.',
         resumeSessionUnexpectedDirectoryPrompt: 'Resume cannot create directories. Start the session manually from its original path.',
@@ -442,20 +442,15 @@ export const pt: TranslationStructure = {
             stopGoal: 'Parar objetivo',
             editGoal: 'Editar objetivo',
         },
-        sessionStatusBar: {
-            contextUsage: ({ used, total, percent }: { used: string; total: string; percent: number }) => `Contexto ${used} de ${total} tokens, ${percent}%`,
-            limitFiveHour: 'Limite de 5 horas',
-            limitSevenDay: 'Limite de 7 dias',
-            limitResets: ({ time }: { time: string }) => `redefine ${time}`,
-            limitAsOf: ({ age }: { age: string }) => `há ${age}`,
-            limitRemaining: ({ percent }: { percent: number }) => `${percent}% restante`,
-        },
     },
 
     agentInput: {
         permissionMode: {
             title: 'MODO DE PERMISSÃO',
+            auto: 'decide sozinho, pergunta na dúvida',
             default: 'Padrão',
+            agyDefault: 'sandbox do agy, sem perguntas',
+            openclawInert: 'não aplicado pelo openclaw',
             acceptEdits: 'Aceitar edições',
             plan: 'Modo de planejamento',
             dontAsk: 'Não perguntar',
@@ -484,6 +479,7 @@ export const pt: TranslationStructure = {
             safeYolo: 'Safe YOLO',
             yolo: 'YOLO',
             defaultDescription: 'perguntar antes de comandos não confiáveis',
+            autoDescription: 'decide sozinho, pergunta na dúvida',
             readOnlyDescription: 'sem escrita',
             safeYoloDescription: 'sem perguntas, sandbox do espaço de trabalho',
             yoloDescription: 'sem perguntas, acesso total',
@@ -512,7 +508,14 @@ export const pt: TranslationStructure = {
             badgePlan: 'Planejamento',
         },
         context: {
-            remaining: ({ percent }: { percent: number }) => `${percent}% restante`,
+            detailContext: ({ used, total }: { used: string; total: string }) => `${used} / ${total} de contexto`,
+            percentContext: ({ percent }: { percent: number }) => `${percent}% contexto`,
+            percentWeek: ({ percent }: { percent: number }) => `${percent}% semana`,
+        },
+        usagePopup: {
+            session: 'Sessão',
+            week: 'Semana',
+            resets: ({ time }: { time: string }) => `Redefine ${time}`,
         },
         suggestion: {
             fileLabel: 'ARQUIVO',
@@ -560,15 +563,14 @@ export const pt: TranslationStructure = {
     },
 
     toolGroup: {
-        editedFile: 'Edited file',
-        editedFiles: ({ count }: { count: number }) => count === 1 ? 'Editou 1 arquivo' : `Editou ${count} arquivos`,
-        readFiles: ({ count }: { count: number }) => count === 1 ? 'Leu 1 arquivo' : `Leu ${count} arquivos`,
-        ranCommands: ({ count }: { count: number }) => count === 1 ? 'Executou 1 comando' : `Executou ${count} comandos`,
-        searched: ({ count }: { count: number }) => count === 1 ? 'Pesquisou 1 vez' : `Pesquisou ${count} vezes`,
-        fetchedUrls: ({ count }: { count: number }) => count === 1 ? 'Obteve 1 URL' : `Obteve ${count} URLs`,
-        ranTasks: ({ count }: { count: number }) => count === 1 ? 'Executou 1 tarefa' : `Executou ${count} tarefas`,
-        usedTools: ({ count }: { count: number }) => count === 1 ? 'Usou 1 ferramenta' : `Usou ${count} ferramentas`,
+        ran: 'Executado',
+        edited: 'Editado',
+        read: 'Lido',
+        searched: 'Busca',
+        fetched: 'Obtido',
+        ranTask: 'Tarefa executada',
         workedFor: ({ duration }: { duration: string }) => `Worked ${duration}`,
+        hide: 'Ocultar',
     },
 
     tools: {
@@ -675,6 +677,16 @@ export const pt: TranslationStructure = {
         fileConflictDescription: 'Este arquivo foi modificado no dispositivo enquanto você o editava. Recarregue para ver a versão mais recente.',
         reload: 'Recarregar',
         overwrite: 'Sobrescrever',
+    },
+    diff: {
+        showMoreLines: ({ count }: { count: number }) => `Mostrar mais ${count} linhas`,
+        tapToExpand: ({ count }: { count: number }) => `${count} linhas modificadas — toque para expandir`,
+        ignoreWhitespace: 'Ignorar espaços em branco',
+        imageBefore: 'Antes',
+        imageAfter: 'Depois',
+        unchangedLines: ({ count }: { count: number }) => `${count} sem alterações`,
+        noChanges: 'Nenhuma alteração',
+        binaryFile: 'Arquivo binário não exibido',
     },
     sideChat: {
         panelTitle: 'Chat lateral',

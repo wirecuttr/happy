@@ -17,6 +17,7 @@ import {
     rigCanWriteFiles,
     rigHasRpcMethod,
 } from './rig';
+import type { HappyAgentSpawnTarget } from './happyAgentSpawn';
 
 export type { SessionAgentModesPatch };
 
@@ -181,6 +182,8 @@ export interface SpawnSessionOptions {
     providerId?: string;
     modelId?: string;
     effort?: string;
+    /** Catalog destination for Happy Agent's native project/workspace spawn. */
+    happyAgentTarget?: HappyAgentSpawnTarget;
     /**
      * If set, the daemon spawns the agent with `--resume <id>` so the new
      * Happy session attaches to a pre-existing on-disk Claude conversation
@@ -257,13 +260,16 @@ export interface ResumeSessionOptions {
  */
 export async function machineSpawnNewSession(options: SpawnSessionOptions): Promise<SpawnSessionResult> {
 
-    const { machineId, directory, approvedNewDirectoryCreation = false, token, agent, permissionMode, modelMode, effortLevel, clientRequestId, providerId, modelId, effort, resumeClaudeSessionId, resumeCodexThreadId, parentSessionId, forkedFromMessageId, isSideChat } = options;
+    const { machineId, directory, approvedNewDirectoryCreation = false, token, agent, permissionMode, modelMode, effortLevel, clientRequestId, providerId, modelId, effort, happyAgentTarget, resumeClaudeSessionId, resumeCodexThreadId, parentSessionId, forkedFromMessageId, isSideChat } = options;
 
     try {
         if (agent === 'rig' && !clientRequestId) {
             throw new Error('Rig session creation requires a client request ID');
         }
-        type SpawnRequest = {
+        if (happyAgentTarget && agent !== 'rig') {
+            throw new Error('Happy Agent catalog targets require the Happy Agent harness');
+        }
+        type DirectorySpawnRequest = {
             type: 'spawn-in-directory'
             directory: string
             approvedNewDirectoryCreation?: boolean,
@@ -282,7 +288,33 @@ export async function machineSpawnNewSession(options: SpawnSessionOptions): Prom
             forkedFromMessageId?: string,
             isSideChat?: boolean,
         };
-        const request: SpawnRequest = agent === 'rig'
+        type HappyAgentSpawnRequest = {
+            type: 'happy-agent-spawn';
+            clientRequestId: string;
+            target: HappyAgentSpawnTarget;
+            agentConfiguration: {
+                type: 'happy-agent';
+                permissionMode?: string;
+                providerId?: string;
+                modelId?: string;
+                effort?: string;
+            };
+        };
+        type SpawnRequest = DirectorySpawnRequest | HappyAgentSpawnRequest;
+        const request: SpawnRequest = agent === 'rig' && happyAgentTarget
+            ? {
+                type: 'happy-agent-spawn',
+                clientRequestId: clientRequestId!,
+                target: happyAgentTarget,
+                agentConfiguration: {
+                    type: 'happy-agent',
+                    ...(permissionMode ? { permissionMode } : {}),
+                    ...(providerId ? { providerId } : {}),
+                    ...(modelId ? { modelId } : {}),
+                    ...((effort ?? effortLevel) ? { effort: effort ?? effortLevel } : {}),
+                },
+            }
+            : agent === 'rig'
             ? {
                 type: 'spawn-in-directory',
                 agent: 'rig',
@@ -497,6 +529,36 @@ export async function machineDelete(machineId: string): Promise<{ success: boole
         return {
             success: false,
             message: error instanceof Error ? error.message : 'Unknown error'
+        };
+    }
+}
+
+/**
+ * Ask the daemon that started a session to stop it, by SIGTERM to the process
+ * it is tracking.
+ *
+ * This is the only stop that reaches a session which has only just been
+ * spawned. `sessionKill` talks to the session's own RPC handler, which does not
+ * exist until that process is up and has registered it, and it needs the
+ * session's encryption key, which arrives with the sessions list — so for the
+ * first seconds of a session's life it fails on both counts. The daemon's
+ * socket, by contrast, is the one we just spawned through.
+ */
+export async function machineStopSession(
+    machineId: string,
+    sessionId: string,
+): Promise<{ success: boolean; message?: string }> {
+    try {
+        const result = await apiSocket.machineRPC<{ message: string }, { sessionId: string }>(
+            machineId,
+            'stop-session',
+            { sessionId },
+        );
+        return { success: true, message: result?.message };
+    } catch (error) {
+        return {
+            success: false,
+            message: error instanceof Error ? error.message : 'Failed to stop session',
         };
     }
 }

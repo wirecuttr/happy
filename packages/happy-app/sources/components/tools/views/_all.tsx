@@ -12,9 +12,10 @@ import { BashViewFull } from './BashViewFull';
 import { EditViewFull } from './EditViewFull';
 import { MultiEditViewFull } from './MultiEditViewFull';
 import { CodexBashView } from './CodexBashView';
-import { CodexPatchView } from './CodexPatchView';
-import { CodexDiffView } from './CodexDiffView';
+import { CodexPatchView, CodexPatchViewFull } from './CodexPatchView';
+import { CodexDiffView, CodexDiffViewFull } from './CodexDiffView';
 import { AskUserQuestionView } from './AskUserQuestionView';
+import { RequestUserInputView } from './RequestUserInputView';
 import { GeminiEditView } from './GeminiEditView';
 import { GeminiExecuteView } from './GeminiExecuteView';
 import { FileView } from './FileView';
@@ -24,6 +25,8 @@ export type ToolViewProps = {
     metadata: Metadata | null;
     messages: Message[];
     sessionId?: string;
+    messageId?: string;
+    focusFile?: string;
     permissionFooter?: React.ReactNode;
 }
 
@@ -45,9 +48,14 @@ export const toolViewRegistry: Record<string, ToolViewComponent> = {
     Task: TaskView,
     Agent: TaskView,
     AskUserQuestion: AskUserQuestionView,
+    request_user_input: RequestUserInputView,
     // Gemini tools (lowercase)
     edit: GeminiEditView,
     execute: GeminiExecuteView,
+    // Gemini emits the same payloads as Codex — `unified_diff` for diffs and an
+    // add/modify/delete change map for patches — so the Codex views handle both.
+    GeminiDiff: CodexDiffView,
+    GeminiPatch: CodexPatchView,
     // File attachment events
     file: FileView,
 };
@@ -55,6 +63,10 @@ export const toolViewRegistry: Record<string, ToolViewComponent> = {
 export const toolFullViewRegistry: Record<string, ToolViewComponent> = {
     Bash: BashViewFull,
     CodexBash: CodexBashView,
+    CodexPatch: CodexPatchViewFull,
+    CodexDiff: CodexDiffViewFull,
+    GeminiPatch: CodexPatchViewFull,
+    GeminiDiff: CodexDiffViewFull,
     Edit: EditViewFull,
     MultiEdit: MultiEditViewFull,
     Task: TaskView,
@@ -84,6 +96,7 @@ export { ExitPlanToolView } from './ExitPlanToolView';
 export { MultiEditView } from './MultiEditView';
 export { TaskView } from './TaskView';
 export { AskUserQuestionView } from './AskUserQuestionView';
+export { RequestUserInputView } from './RequestUserInputView';
 export { GeminiEditView } from './GeminiEditView';
 export { GeminiExecuteView } from './GeminiExecuteView';
 export { FileView } from './FileView';

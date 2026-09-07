@@ -522,16 +522,33 @@ export class ApiMachineClient {
         const prev = this.lastKnownCLIAvailability;
         const newResumeSupport = detectResumeSupport();
         const prevResume = this.lastKnownResumeSupport;
-        const cliAvailabilityChanged = !prev || prev.claude !== newAvailability.claude || prev.codex !== newAvailability.codex || prev.gemini !== newAvailability.gemini || prev.openclaw !== newAvailability.openclaw;
+        // Every detected CLI has to be compared here. A key left out is never
+        // republished after startup, so installing or removing that agent goes
+        // unnoticed for the life of the daemon — and the app hides agents it is
+        // not told about.
+        const cliAvailabilityChanged = !prev
+            || prev.claude !== newAvailability.claude
+            || prev.codex !== newAvailability.codex
+            || prev.gemini !== newAvailability.gemini
+            || prev.openclaw !== newAvailability.openclaw
+            || prev.agy !== newAvailability.agy;
         const resumeSupportChanged = !prevResume
             || prevResume.rpcAvailable !== newResumeSupport.rpcAvailable
             || prevResume.happyAgentAuthenticated !== newResumeSupport.happyAgentAuthenticated;
+        // POST /v1/machines returns the stored encrypted metadata when the
+        // machine already exists. After a CLI upgrade that can leave the app
+        // looking at the version from the machine's first registration even
+        // though this daemon is newer. Repair it through the normal versioned
+        // metadata update so fields owned by the app (for example displayName)
+        // are preserved.
+        const cliVersionChanged = this.machine.metadata?.happyCliVersion !== configuration.currentCliVersion;
 
-        if (cliAvailabilityChanged || resumeSupportChanged) {
+        if (cliAvailabilityChanged || resumeSupportChanged || cliVersionChanged) {
             this.lastKnownCLIAvailability = newAvailability;
             this.lastKnownResumeSupport = newResumeSupport;
             this.updateMachineMetadata((metadata) => ({
                 ...(metadata || {} as any),
+                happyCliVersion: configuration.currentCliVersion,
                 cliAvailability: newAvailability,
                 resumeSupport: { ...newResumeSupport, rpcAvailable: !!this.resumeSessionHandler },
             })).catch((err) => {
