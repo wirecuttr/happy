@@ -19,7 +19,6 @@ import { useSession } from '@/sync/storage';
 import { DuplicateSheet } from '@/components/DuplicateSheet';
 import type { SessionActionShortcutId } from '@/keyboard/shortcuts';
 import { isRigMetadata } from '@/sync/rig';
-import { hasBackendResumeId } from '@/utils/resumeCommand';
 
 export interface SessionActionItem {
     id: SessionActionShortcutId;
@@ -71,7 +70,8 @@ function getResumeAvailability(session: Session, machine: Machine | null | undef
         };
     }
 
-    if (!hasBackendResumeId(session.metadata ?? {})) {
+    const hasBackendResumeId = Boolean(session.metadata?.claudeSessionId || session.metadata?.codexThreadId);
+    if (!hasBackendResumeId) {
         const message = t('sessionInfo.resumeSessionMissingBackendId');
         return {
             canResume: false,

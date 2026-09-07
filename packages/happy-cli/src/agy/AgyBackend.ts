@@ -36,10 +36,8 @@ export interface AgyBackendOptions {
   cwd: string;
   /** Initial permission mode; updated per turn from message meta. */
   permissionMode: PermissionMode;
-  /** Initial model key; updated per turn from message meta. */
+  /** Initial model display name; updated per turn from message meta. */
   model?: string;
-  /** Initial effort level for models with variants; updated per turn from message meta. */
-  effort?: string | null;
   /** Value for `--print-timeout`. Defaults to AGY_PRINT_TIMEOUT. */
   printTimeout?: string;
   /** Optional logger. */
@@ -48,14 +46,6 @@ export interface AgyBackendOptions {
   spawnFn?: SpawnFn;
   /** Optional override for resolving the resume conversation id (tests). */
   resolveConversationId?: (cwd: string) => string | null;
-  /**
-   * Conversation id to resume from a prior run (recovered from persisted session
-   * metadata). When set, the backend is already pinned and never adopts a cwd
-   * cache entry — it resumes this exact conversation across happy-cli restarts.
-   */
-  initialConversationId?: string | null;
-  /** Called with the conversation id once the backend pins one (for persistence). */
-  onConversationId?: (conversationId: string) => void;
 }
 
 /** Parse an agy duration string ("10m", "30s", "1h") to milliseconds; defaults to 10m. */
@@ -73,11 +63,9 @@ export class AgyBackend implements AgentBackend {
   private readonly log: (msg: string) => void;
   private readonly spawnFn: SpawnFn;
   private readonly resolveConversationId: (cwd: string) => string | null;
-  private readonly onConversationId?: (conversationId: string) => void;
 
   private permissionMode: PermissionMode;
   private model?: string;
-  private effort: string | null;
   private conversationId: string | null = null;
   private child: ChildProcess | null = null;
 
@@ -85,16 +73,10 @@ export class AgyBackend implements AgentBackend {
     this.cwd = opts.cwd;
     this.permissionMode = opts.permissionMode;
     this.model = opts.model;
-    this.effort = opts.effort ?? null;
     this.printTimeout = opts.printTimeout ?? AGY_PRINT_TIMEOUT;
     this.log = opts.log ?? (() => {});
     this.spawnFn = opts.spawnFn ?? spawn;
     this.resolveConversationId = opts.resolveConversationId ?? readAgyConversationId;
-    this.onConversationId = opts.onConversationId;
-    // Seed from persisted metadata so a resumed session continues its own
-    // conversation. Unlike the cwd cache (which may belong to another session),
-    // this id is scoped to this Happy session, so adopting it can't cross-resume.
-    this.conversationId = opts.initialConversationId ?? null;
   }
 
   /** Update the permission mode applied to subsequent turns. */
@@ -107,46 +89,32 @@ export class AgyBackend implements AgentBackend {
     this.model = model;
   }
 
-  /** Update the effort level applied to subsequent turns. */
-  setEffort(effort: string | null): void {
-    this.effort = effort;
-  }
-
   async startSession(): Promise<StartSessionResult> {
     // agy spawns lazily per prompt; there is nothing long-lived to start.
     // Deliberately do NOT seed from the cwd conversation cache: it holds whatever
     // conversation last ran in this cwd — possibly another live session's — so
     // seeding would cross-resume it. A fresh session starts a fresh conversation;
-    // resuming a specific one across restarts is done via initialConversationId,
-    // which is scoped to this Happy session's own persisted metadata.
+    // resuming a specific one across restarts needs explicit id plumbing (follow-up).
     return { sessionId: this.cwd };
   }
 
-  async sendPrompt(
-    _sessionId: SessionId,
-    prompt: string,
-    opts?: {
-      /** Extra dirs exposed for this turn only (e.g. the session's image cache). */
-      extraAddDirs?: string[];
-    },
-  ): Promise<void> {
+  async sendPrompt(_sessionId: SessionId, prompt: string): Promise<void> {
     const args = buildAgyArgs({
       prompt,
       model: this.model,
-      effort: this.effort,
       conversationId: this.conversationId,
       permissionMode: this.permissionMode,
-      addDirs: [this.cwd, ...(opts?.extraAddDirs ?? [])],
+      addDirs: [this.cwd],
       printTimeout: this.printTimeout,
     });
 
     this.emit({ type: 'status', status: 'running' });
 
-    // Snapshot the cwd cache so we can tell after the turn whether the entry
-    // is ours (changed → our turn wrote it) or a leftover from another session
-    // (unchanged → not ours to adopt). Used both to pin a fresh conversation
-    // and to detect that a pinned id was silently not resumed.
-    const preTurnCacheId = this.resolveConversationId(this.cwd);
+    // Until we have pinned our own conversation, snapshot the cwd cache so we can
+    // tell after the turn whether the entry is ours (changed → our turn wrote it)
+    // or a leftover from another session (unchanged → not ours to adopt).
+    const preTurnCacheId =
+      this.conversationId === null ? this.resolveConversationId(this.cwd) : null;
 
     await new Promise<void>((resolve, reject) => {
       const child = this.spawnFn(resolveAgyBin(), args, {
@@ -217,25 +185,8 @@ export class AgyBackend implements AgentBackend {
           if (cid && cid !== preTurnCacheId) {
             this.conversationId = cid;
             this.log(`pinned agy conversation ${cid}`);
-            this.onConversationId?.(cid);
           } else {
             this.log('agy conversation cache unchanged after turn; not adopting (will retry next turn)');
-          }
-        } else {
-          // agy never validates a pinned id: `--conversation <dead-id>` exits 0
-          // and silently starts a fresh conversation instead. It does write the
-          // id it actually used back to the per-cwd cache after the turn, so a
-          // cache id that changed during our turn to something other than the
-          // pin means the pinned conversation wasn't resumed — adopt the
-          // replacement so the persisted metadata self-heals instead of
-          // pointing at a dead id forever. The changed-during-turn guard keeps
-          // the cross-resume caveat above intact: an unchanged foreign entry
-          // is a leftover, not ours to adopt.
-          const cid = this.resolveConversationId(this.cwd);
-          if (cid && cid !== this.conversationId && cid !== preTurnCacheId) {
-            this.log(`pinned agy conversation ${this.conversationId} was not resumed; adopting ${cid}`);
-            this.conversationId = cid;
-            this.onConversationId?.(cid);
           }
         }
 
